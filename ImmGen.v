@@ -1,35 +1,24 @@
 module ImmGen(
-    input  [6:0]  opcode,
-    input  [63:0] instruction,
+    input      [31:0] instruction,
     output reg [63:0] ImmExt
 );
+    wire s = instruction[31];                                   // sign bit
 
     always @(*) begin
-        case (opcode)
-            // Load Instructions (I-type)
-            7'b0000011: ImmExt <= {{52{instruction[31]}}, instruction[31:20]}; // Sign-extend to 64 bits
-
-            // Store Instructions (S-type)
-            7'b0100011: ImmExt <= {{52{instruction}}, instruction[31:25], instruction[11:7]};
-
-            // Branch Instructions (B-type)
-            7'b1100011: ImmExt <= {{51{instruction}}, instruction, instruction, instruction[30:25], instruction[11:8], 1'b0};
-
-            // Immediate ALU Operations (I-type)
-            7'b0010011: ImmExt <= {{52{instruction}}, instruction[31:20]};
-
-            // JALR Instruction (I-type)
-            7'b1100111: ImmExt <= {{52{instruction}}, instruction[31:20]};
-
-            // JAL Instruction (J-type)
-            7'b1101111: ImmExt <= {{43{instruction}}, instruction, instruction[19:12], instruction, instruction[30:21], 1'b0};
-
-            // LUI and AUIPC Instructions (U-type)
-            7'b0110111,
-            7'b0010111: ImmExt <= {instruction[31:12], 12'b0};
-
-            default: ImmExt <= 64'b0;
+        case (instruction[6:0])
+            7'b0000011, 7'b0010011, 7'b0011011, 7'b1100111:     // I
+                ImmExt = {{52{s}}, instruction[31:20]};
+            7'b0100011:                                         // S
+                ImmExt = {{52{s}}, instruction[31:25], instruction[11:7]};
+            7'b1100011:                                         // B
+                ImmExt = {{52{s}}, instruction[7], instruction[30:25],
+                          instruction[11:8], 1'b0};
+            7'b1101111:                                         // J
+                ImmExt = {{44{s}}, instruction[19:12], instruction[20],
+                          instruction[30:21], 1'b0};
+            7'b0110111, 7'b0010111:                             // U
+                ImmExt = {{32{s}}, instruction[31:12], 12'b0};
+            default: ImmExt = 64'd0;
         endcase
     end
-
 endmodule
